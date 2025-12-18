@@ -1,84 +1,66 @@
-# m4atotxt — Transcribe Voice Recordings to Text with Whisper
+# Transcribe Audio for Free
 
-A lightweight Python tool to transcribe `.m4a` audio files into clean text files using [faster-whisper](https://github.com/guillaumekln/faster-whisper).
+Goal: A free solution for transcribing Zoom audio recordings and generating summaries for each session, with only 5 minutes of attention needed
 
-Automatically grabs the most recent `.m4a` in your Downloads folder, transcribes it, and saves the result as a text file, with a helpful progress bar in case it's a long audio file.
+## What's Inside
+
+`dnd_transcribe.py` -- SIMPLE AND RELIABLE
+- I have the most confidence in this, despite it not having bells and whistles.
+- See Setup below to get started.
+- Just update the input_audio file path and go; produces a txt transcript that usually works fine if fed into a GPT and given proper character names and instructions. 
+- Warning: big files take a long time! (3-hour audio takes ~2 hours)
+
+`dnd_transcribe-summarize.py`
+- This adds on an effort to also summarize, but the quality of the LLM I can use while keeping things free is just not good enough IMO for good summary outputs.
+- This has its own README with setup.
+
+`m4atotxt`
+- This version adds a few features, but I'm not as confident in it.
+- Trying to get a time estimate / progress tracker on the transcription process. Not working well yet.
+
+`transcribe_zoom.py`
+- This one tries to clean up the transcript and chunk it.
+
+`m4atowav.py` 
+- This is kind of a relic, OpenAI's Whisper needed it (so it's still here but not used).
 
 
-## Features
+## Setup
 
-- Transcribes `.m4a` files to plain `.txt` using OpenAI’s Whisper model (via faster-whisper)
-- Automatically picks the most recent .m4a file in your Downloads folder (must first configure to your downloads folder)
-- Displays a live progress bar during transcription (based on audio duration)
-- Runs on CPU by default — no GPU required
-- Outputs a .txt file with the transcript and notifies completion
-
-
-## 🚀 Installation
-
-### 1. Clone or download this repo
-
-```bash
-git clone https://github.com/yourusername/m4atotxt.git
-cd m4atotxt
-```
-
-### 2. Create a virtual environment (recommended)
-
-```bash
-python3 -m venv venv
-source venv/bin/activate
-```
-
-### 3. Install the required Python packages
+You'll need Whisper for just about all of these, so this section will just focus on setup for `dnd_transcribe.py` since it's the most stable to use.
 
 ```bash
-pip install faster-whisper tqdm
+
 ```
 
-### 4. Install ffmpeg (if not already installed)
+## Working notes:
+To do:
+⁃ Test if “small” Whisper model is considerably better than “Tiny” or not
+⁃ Automate the fiddly bits of grabbing the files and filenames and putting them in the right folders
+⁃ Make it all into 1 process ? > trying with `dnd_transcribe-summarize.py`; not satisfied with output quality.
 
-macOS (Homebrew):
-```bash
-brew install ffmpeg
-```
-
-Ubuntu/Debian:
-```bash
-sudo apt install ffmpeg
-```
-
-### 5. Update the path to your downloads file
-
-Change the file path on line 19 to your own folder of choice.
+Maybe?
+⁃ Create a bot that posts these summaries automatically?
+⁃ Make this into a program that runs without all my manual file fiddling?
+⁃ Make this into a program that anyone could use, without tech knowledge?
 
 
-## Usage
+## Prompt sample for summary:
 
-Just drop your .m4a file into your Downloads folder (or wherever the script points), then run the program.
+You are an AI assistant tasked with summarizing a full-length D&D session. The transcript provided may contain AI-converted text, so it is not perfect. Your role is to produce a comprehensive, engaging recap of the session that covers all important plot points, character interactions, key battles, discoveries, and pivotal moments while filtering out filler conversation, inside jokes, and fluff that do not contribute to the main storyline.
 
-It will:
-- Find the newest .m4a file in your folder
-- Transcribe it using the Whisper medium model
-- Save the text as filename_transcript.txt in the same location
-- Notify you upon completion (or if file cannot be found)
+Be aware that we discussed the previous session at the beginning of the transcript, so you will need to ignore that part.
 
+This session takes place in a fantasy world with made-up names, creatures, and places, so you should handle unique names with consistency, ensuring that any repeated character or location is unified throughout the summary. Be mindful of correcting any inconsistencies or unclear references from the transcript.
 
-## Configuration
+Here's how to proceed:
 
-By default, the script uses:
-- Model: medium
-- Device: cpu
-- Compute type: float32
+Group information by scene, scenario, or main event taking place, with subpoints underneath to give further detail of what happened. 
+Clarify the storyline, highlighting major plot developments and character roles.
+Maintain consistency with character names, titles, and locations, making corrections where needed.
+Summarize combat sequences by mentioning who participated, notable tactics used, and the outcomes.
+Include significant character interactions that drive the narrative or reveal motivations.
+Use concise, engaging language that would help players recall the main points and prepare for the next session.
+Keep this summary under 2000 characters total, so it can all fit within one Discord post.
 
-You can edit these directly in m4atotxt.py, or extend the script to accept command-line options.
-
-
-## Why This Exists
-
-I made this for myself to quickly turn the very long Zoom recordings of my online D&D sessions into a transcript I could generate a session summary from. I wanted something free and offline. If it helps you too, awesome.
-
-Find other things I make like this here or on questadon.com.
-
-MIT — use it, remix it, share it.
-Credit or a star is always appreciated!
+Here is the transcript:
