@@ -27,11 +27,109 @@ Goal: A free solution for transcribing Zoom audio recordings and generating summ
 
 ## Setup
 
-You'll need Whisper for just about all of these, so this section will just focus on setup for `dnd_transcribe.py` since it's the most stable to use.
+You'll need a lot of the same dependencies for all of these, so this section will just focus on setup for `dnd_transcribe.py` since it's the most stable to use.
+
+These scripts use faster‑whisper and a project‑local Python virtual environment. Dependencies are isolated per project and can be cleanly recreated later.
+
+
+### macOS
+
+**Prerequisites (one‑time)**
+
+Requires Homebrew, Python 3.12, and FFmpeg:
 
 ```bash
-
+brew install python@3.12 ffmpeg
 ```
+
+**Project setup**
+
+From the root of the repository:
+
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+pip install -r requirements.txt
+```
+
+**Quick check:**
+
+```bash
+python -c "from faster_whisper import WhisperModel; print('faster_whisper ok')"
+```
+
+### Windows
+
+**Prerequisites (one‑time)**
+
+1. Install Python 3.12 from https://www.python.org/downloads/
+- Ensure “Add Python to PATH” is checked during install
+
+2. Install FFmpeg (one of the following):
+- With winget:
+```
+winget install Gyan.FFmpeg
+```
+- Or install manually and add FFmpeg to your PATH
+
+**Project setup**
+
+From the repository root (PowerShell):
+
+```bash
+py -3.12 -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip setuptools wheel
+pip install -r requirements.txt
+```
+
+**Quick check:**
+
+```bash
+python -c "from faster_whisper import WhisperModel; print('faster_whisper ok')"
+```
+
+If activation is blocked, run PowerShell as Administrator once and set:
+
+```bash
+Set-ExecutionPolicy RemoteSigned
+```
+
+### Linux
+
+**Prerequisites (one‑time)**
+
+Install Python 3.12, venv support, and FFmpeg.
+
+Ubuntu / Debian:
+```
+sudo apt update
+sudo apt install -y python3.12 python3.12-venv ffmpeg
+```
+
+Fedora:
+```
+sudo dnf install -y python3.12 python3.12-devel ffmpeg
+```
+
+**Project setup**
+
+From the repository root:
+
+```bash
+python3.12 -m venv venv
+source venv/bin/activate
+python -m pip install --upgrade pip setuptools wheel
+pip install -r requirements.txt
+```
+
+**Quick check:**
+
+```bash
+python -c "from faster_whisper import WhisperModel; print('faster_whisper ok')"
+```
+
 
 ## Working notes:
 To do:
