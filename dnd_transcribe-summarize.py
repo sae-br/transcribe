@@ -1,93 +1,120 @@
+from __future__ import annotations
+
 import os
-from faster_whisper import WhisperModel
-from gpt4all import GPT4All
-import textwrap
+from datetime import datetime
+from pathlib import Path
 
-# This version combines transcription and summarizing into 2 outputs. Currently I'm not 
-# satisfied with the summarization so while it works (last I checked) I just feed the
-# transcript into another summarizing GPT after transcribing with dnd_transcribe.py
+import mlx_whisper
+from groq import Groq
 
-# Define input/output paths
-input_audio = "/Users/sarah/Downloads/HS2025-02-24.m4a"  # Change to actual file path
-output_transcript = input_audio.replace(".m4a", "_transcript.txt")
-output_summary_part1 = input_audio.replace(".m4a", "_summary_part1.txt")
-output_summary_part2 = input_audio.replace(".m4a", "_summary_part2.txt")
+# Transcribes an audio file then summarizes it into two Discord-ready posts.
+#
+# Before running:
+#   1. Activate the venv:  source /Users/sarah/dev/transcribe/venv/bin/activate
+#   2. Make sure GROQ_API_KEY is in ~/.zshrc (one-time setup)
+#   3. Update the input_audio path below to point to your audio file
 
-# 1️⃣ Transcribe the session
-print("⏳ Transcribing session... This will take some time.")
-model = WhisperModel("medium", device="cpu")  # Use "mps" if Metal is supported on Mac
-segments, _ = model.transcribe(input_audio)
+input_audio = Path("~/Downloads/HS2026-03-31.m4a").expanduser()  # Update this path and filename
 
-# Save the transcript
+if not input_audio.exists():
+    raise FileNotFoundError(
+        f"Input audio file not found: {input_audio}\n"
+        "Tip: make sure the filename and extension match exactly, and that the path is correct."
+    )
+
+output_transcript = input_audio.with_name(f"{input_audio.stem}_transcript.txt")
+output_summary_part1 = input_audio.with_name(f"{input_audio.stem}_summary_part1.txt")
+output_summary_part2 = input_audio.with_name(f"{input_audio.stem}_summary_part2.txt")
+
+# 1️⃣ Transcribe using Apple Silicon GPU via MLX
+start_time = datetime.now()
+print(f"⏳ Transcribing session... (started {start_time.strftime('%H:%M:%S')}, takes ~20 minutes for a 2hr session)")
+
+result = mlx_whisper.transcribe(
+    str(input_audio),
+    path_or_hf_repo="mlx-community/whisper-large-v3-turbo",
+)
+
 with open(output_transcript, "w", encoding="utf-8") as f:
-    for segment in segments:
-        f.write(segment.text + "\n")
+    for segment in result["segments"]:
+        f.write(segment["text"].strip() + "\n")
 
-print(f"✅ Transcript saved: {output_transcript}")
+transcribe_done = datetime.now()
+print(f"✅ Transcript saved: {output_transcript} (took {int((transcribe_done - start_time).total_seconds())}s)")
 
-# 2️⃣ Generate a structured, chronological summary using GPT4All (handling long transcripts)
-print("\n📝 Generating structured session summary using GPT4All...")
+# 2️⃣ Summarize using Groq API with llama-3.3-70b-versatile
+print(f"\n📝 Generating session summary... (started {transcribe_done.strftime('%H:%M:%S')})")
 
-# Load transcript for summarization
 with open(output_transcript, "r", encoding="utf-8") as f:
     transcript_text = f.read()
 
-# Split transcript into chunks of ~1800 tokens (GPT4All supports 2048 tokens max)
-chunk_size = 1800  # Leave some buffer
-transcript_chunks = textwrap.wrap(transcript_text, chunk_size)
+system_prompt = """You are a mechanical event-extraction tool. Given a raw audio transcript, you output a formatted event log and nothing else. You do not analyse, interpret, comment, or ask questions. You only extract and list what happened."""
 
-# Load GPT4All model using manually downloaded model file
-model_path = os.path.expanduser("~/.gpt4all/mistral-7b-instruct-v0.2.Q5_0.gguf")  # Update with actual filename
-model = GPT4All(model_path)
+user_prompt = f"""TASK: Extract the events from this D&D session transcript and output them as a formatted event log.
 
-# Generate summaries for each chunk
-summaries = []
-for i, chunk in enumerate(transcript_chunks):
-    print(f"🔄 Summarizing chunk {i+1}/{len(transcript_chunks)}...")
+OUTPUT FORMAT — every line must be one of these two types, nothing else:
 
-    prompt = f"""
-    You are summarizing a D&D session transcript. **Only summarize what is explicitly stated—do NOT add or infer any details.**
+  Type 1 (scene header):  [emoji] **[short scene title]**
+  Type 2 (event bullet):  * [one past-tense sentence describing what happened]
 
-    🔹 **Strictly follow these rules:**
-    - **Do NOT introduce new characters, events, or interpretations.**
-    - **List events as bullet points (- ) in clear, factual language.**
-    - **Summarize in the order events happened.**
+Blank lines between scenes. That is the entire output. No other lines are permitted.
 
-    Here is an exact section of the session. **Only summarize what is present—do NOT add anything extra.**
+EXAMPLE OUTPUT:
+🏢 **Arrival at the Castle**
+* Pretty stepped out of the carriage first and looked around for someone to check in with.
+* Alcedo arrived next, fluttering out despite having come by carriage.
+* Gimble descended last and the group gathered outside the front doors.
 
-    {chunk}
-    """
+🎭 **The Interview Begins**
+* A receptionist named Mildred collected their names and sent them to a waiting room.
+* The party was served dinner by a cheerful woman named Marge.
 
-    summary_chunk = model.generate(prompt, max_tokens=1800).strip()
-    summaries.append(summary_chunk)
+HARD RULES — if your output contains any of the following, you have produced the wrong thing:
+* The word "analysis", "dynamics", "themes", "directions", "suggestions", "roleplay", "tone", "narration"
+* A sentence addressed to the reader (e.g. "Here is...", "I hope...", "Let me know...")
+* Any heading other than a scene header (e.g. "Character Analysis:", "Summary:", "Notes:")
+* Any bullet that is not a plain past-tense event
 
-# Combine summaries into final structured summary
-final_summary = "\n\n".join(summaries)
+Character names: Gimble (he/him), Alcedo (she/her), Pretty (she/her), Dymphna-Daisy Mushroomcap (she/her)
 
-# 3️⃣ Format the summary for Discord readability
-print("\n📌 Formatting the summary for Discord...")
+Transcript:
 
-discord_prompt = f"""
-Format the following structured D&D session summary for Discord:
-- Use bullet points (- ) for each event.
-- Use relevant emojis for clarity (⚔️ combat, 🎭 roleplay, 🎲 dice rolls, 💡 clever ideas, 🔥 dramatic events).
-- Ensure readability and avoid long paragraphs.
+{transcript_text}
 
-{final_summary}
-"""
+---
+REMINDER: Output ONLY the formatted event log. Every line must be either a scene header ([emoji] **[title]**) or an event bullet (* past-tense sentence). No analysis, no commentary, no preamble. Target 3500-4000 characters. Start your response with the first scene header."""
 
-discord_ready_summary = model.generate(discord_prompt, max_tokens=4000).strip()
+client = Groq(api_key=os.environ["GROQ_API_KEY"])
 
-# Split into two Discord-friendly posts
-summary_parts = [discord_ready_summary[:2000], discord_ready_summary[2000:4000]]
+response = client.chat.completions.create(
+    model="llama-3.3-70b-versatile",
+    messages=[
+        {"role": "system", "content": system_prompt},
+        {"role": "user", "content": user_prompt},
+    ],
+    temperature=0.1,
+    max_tokens=1500,
+)
+summary = response.choices[0].message.content.strip()
 
-# Save both summary parts
+# Split into two Discord-friendly posts at a clean line boundary near the midpoint
+midpoint = len(summary) // 2
+split_at = summary.rfind("\n", 0, midpoint + 200)
+if split_at == -1:
+    split_at = midpoint
+
+part1 = summary[:split_at].strip()
+part2 = summary[split_at:].strip()
+
 with open(output_summary_part1, "w", encoding="utf-8") as f:
-    f.write(summary_parts[0])
+    f.write(part1)
 
 with open(output_summary_part2, "w", encoding="utf-8") as f:
-    f.write(summary_parts[1])
+    f.write(part2)
 
+end_time = datetime.now()
+elapsed = end_time - start_time
 print(f"\n✅ Summary Part 1 saved: {output_summary_part1}")
 print(f"✅ Summary Part 2 saved: {output_summary_part2}")
+print(f"\n⏱  Completed at {end_time.strftime('%H:%M:%S')} (total time: {int(elapsed.total_seconds())}s)")
 print("\n🚀 Your D&D session is summarized! You can now post both parts in Discord.")

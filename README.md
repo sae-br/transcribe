@@ -1,42 +1,47 @@
-# Transcribe Audio for Free
+# D&D Session Transcription & Summary Generator (m4a-to-text)
 
-Goal: A free solution for transcribing Zoom audio recordings and generating summaries for each session, with only 5 minutes of attention needed
+Transcribes D&D session recordings and generates a formatted Discord recap — two copy-paste-ready posts with scene-by-scene bullet points. Runs locally on a Mac, fully free.
+
+## Why This Exists
+
+I made this for my online D&D group because I wanted something totally free that could handle long audio files. I couldn't find anything already made for this use-case (back in Feb 2025), so, with some updates along the way, here it is! If it helps you too, awesome.
+
+Note: I use a Mac (with 16GB memory), and this solution will only run on a Silicon-based Mac. The time estimates are based on my machine.
+
+Find other things I make like this on questadon.com.
+
+MIT — use it, remix it, share it.
+Credit or a star is always appreciated!
+
 
 ## What's Inside
 
-`dnd_transcribe.py` -- SIMPLE AND RELIABLE
-- I have the most confidence in this, despite it not having bells and whistles.
-- See Setup below to get started.
-- Just update the input_audio file path and go; produces a txt transcript that usually works fine if fed into a GPT and given proper character names and instructions. 
-- Warning: big files take a long time! (3-hour audio takes ~2 hours)
+`samples/good-output-2posts.png`
+- Shows what the final Discord post should look like (I add some custom frontmatter myself each time)
+
+`dnd_transcribe.py`
+- Uses **mlx-whisper** with the **large-v3-turbo** model on Apple Silicon GPU.
+- ~20 minutes for a 2–3 hour session (was ~2 hours before the mlx-whisper upgrade).
+- Produces a plain `.txt` transcript (no voice identification etc). 
 
 `dnd_transcribe-summarize.py`
-- This adds on an effort to also summarize, but the quality of the LLM I can use while keeping things free is just not good enough IMO for good summary outputs.
-- This has its own README with setup.
+- Does transcription + summarization in one run (~25+ minutes total).
+- Transcription uses mlx-whisper on Apple Silicon GPU.
+- Summarization uses the Groq API (free tier) with llama-3.3-70b-versatile.
+- Requires a `GROQ_API_KEY` environment variable.
 
-`m4atotxt`
-- This version adds a few features, but I'm not as confident in it.
-- Trying to get a time estimate / progress tracker on the transcription process. Not working well yet.
-
-`transcribe_zoom.py`
-- This one tries to clean up the transcript and chunk it.
-
-`m4atowav.py` 
-- This is kind of a relic, OpenAI's Whisper needed it (so it's still here but not used).
+`dnd_summarize.py` 
+- Runs summarization only on an existing `_transcript.txt` file.
+- Use this when you already have a transcript and just want to re-run or tweak the summary without waiting for transcription again.
+- Uses the Groq API (free tier) with llama-3.3-70b-versatile. Requires a `GROQ_API_KEY` environment variable.
 
 
-## Setup
 
-You'll need a lot of the same dependencies for all of these, so this section will just focus on setup for `dnd_transcribe.py` since it's the most stable to use.
+## Setup (macOS — Apple Silicon)
 
-These scripts use faster‑whisper and a project‑local Python virtual environment. Dependencies are isolated per project and can be cleanly recreated later.
+This project uses **mlx-whisper** for transcription (Apple Silicon GPU) and the **Groq API** for summarization. mlx-whisper is Apple Silicon only.
 
-
-### macOS
-
-**Prerequisites (one‑time)**
-
-Requires Homebrew, Python 3.12, and FFmpeg:
+**Prerequisites (one-time)**
 
 ```bash
 brew install python@3.12 ffmpeg
@@ -44,121 +49,69 @@ brew install python@3.12 ffmpeg
 
 **Project setup**
 
-From the root of the repository:
-
 ```bash
 python3.12 -m venv venv
 source venv/bin/activate
 python -m pip install --upgrade pip setuptools wheel
 pip install -r requirements.txt
+pip install mlx-whisper groq
 ```
+
+**Set up Groq API key (one-time, free):**
+
+1. Sign up at [console.groq.com](https://console.groq.com) and create a free API key
+2. Add it to your shell profile (`~/.zshrc` or `~/.zprofile`):
+   ```bash
+   export GROQ_API_KEY="your_key_here"
+   ```
+3. Reload: `source ~/.zshrc`
 
 **Quick check:**
 
 ```bash
-python -c "from faster_whisper import WhisperModel; print('faster_whisper ok')"
+python -c "import mlx_whisper; print('mlx_whisper ok')"
 ```
 
-### Windows
-
-**Prerequisites (one‑time)**
-
-1. Install Python 3.12 from https://www.python.org/downloads/
-- Ensure “Add Python to PATH” is checked during install
-
-2. Install FFmpeg (one of the following):
-- With winget:
-```
-winget install Gyan.FFmpeg
-```
-- Or install manually and add FFmpeg to your PATH
-
-**Project setup**
-
-From the repository root (PowerShell):
+**To activate the venv in future sessions:**
 
 ```bash
-py -3.12 -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip setuptools wheel
-pip install -r requirements.txt
+source /Users/sarah/dev/transcribe/venv/bin/activate
 ```
 
-**Quick check:**
-
-```bash
-python -c "from faster_whisper import WhisperModel; print('faster_whisper ok')"
-```
-
-If activation is blocked, run PowerShell as Administrator once and set:
-
-```bash
-Set-ExecutionPolicy RemoteSigned
-```
-
-### Linux
-
-**Prerequisites (one‑time)**
-
-Install Python 3.12, venv support, and FFmpeg.
-
-Ubuntu / Debian:
-```
-sudo apt update
-sudo apt install -y python3.12 python3.12-venv ffmpeg
-```
-
-Fedora:
-```
-sudo dnf install -y python3.12 python3.12-devel ffmpeg
-```
-
-**Project setup**
-
-From the repository root:
-
-```bash
-python3.12 -m venv venv
-source venv/bin/activate
-python -m pip install --upgrade pip setuptools wheel
-pip install -r requirements.txt
-```
-
-**Quick check:**
-
-```bash
-python -c "from faster_whisper import WhisperModel; print('faster_whisper ok')"
-```
+The large-v3-turbo model (~800MB) downloads automatically on first run of a transcription script.
 
 
-## Working notes:
-To do:
-⁃ Test if “small” Whisper model is considerably better than “Tiny” or not
-⁃ Automate the fiddly bits of grabbing the files and filenames and putting them in the right folders
-⁃ Make it all into 1 process ? > trying with `dnd_transcribe-summarize.py`; not satisfied with output quality.
 
-Maybe?
-⁃ Create a bot that posts these summaries automatically?
-⁃ Make this into a program that runs without all my manual file fiddling?
-⁃ Make this into a program that anyone could use, without tech knowledge?
+## Working Notes
 
+### Summarization — what we tried and what we learned (April 2026)
 
-## Prompt sample for summary:
+**Goal:** automate summarization of D&D session transcripts into a formatted Discord-ready event log (emoji scene headers + bullet points).
 
-You are an AI assistant tasked with summarizing a full-length D&D session. The transcript provided may contain AI-converted text, so it is not perfect. Your role is to produce a comprehensive, engaging recap of the session that covers all important plot points, character interactions, key battles, discoveries, and pivotal moments while filtering out filler conversation, inside jokes, and fluff that do not contribute to the main storyline.
+#### Local models tested (all via Ollama)
 
-Be aware that we discussed the previous session at the beginning of the transcript, so you will need to ignore that part.
+| Model | Result |
+|-------|--------|
+| **qwen3:8b** | Wrote fiction, invented events, ignored formatting entirely |
+| **gemma3:12b** | Completely ignored all instructions and produced creative writing analysis |
+| **llama3.1:8b** | Still ignored instructions; produced character summaries instead of event logs |
 
-This session takes place in a fantasy world with made-up names, creatures, and places, so you should handle unique names with consistency, ensuring that any repeated character or location is unified throughout the summary. Be mindful of correcting any inconsistencies or unclear references from the transcript.
+#### Root causes identified
 
-Here's how to proceed:
+- **Gemma 3 doesn't support the `system` role.** It was only trained on `user`/`model` roles, so our system prompt was silently discarded from the start. Additionally, Gemma 3 is specifically optimized for creative writing and actively fights restrictive formatting instructions.
+- **8B–12B models can't reliably follow strict format instructions on long transcripts.** Session transcripts are 30–60K characters. Small models lose track of format rules from early in the prompt once there's that much content between the instructions and the output. Instruction-following ability scales with model size — you'd need 70B+ locally for reliable results, which requires ~40GB RAM (not feasible on a 16GB Mac).
 
-Group information by scene, scenario, or main event taking place, with subpoints underneath to give further detail of what happened. 
-Clarify the storyline, highlighting major plot developments and character roles.
-Maintain consistency with character names, titles, and locations, making corrections where needed.
-Summarize combat sequences by mentioning who participated, notable tactics used, and the outcomes.
-Include significant character interactions that drive the narrative or reveal motivations.
-Use concise, engaging language that would help players recall the main points and prepare for the next session.
-Keep this summary under 2000 characters total, so it can all fit within one Discord post.
+#### Prompt engineering learnings
 
-Here is the transcript:
+Getting the format right required several iterations even with a capable model. Things that helped:
+
+- **Split system/user messages** — rules in the `system` role carry more weight than burying them in the user message
+- **Show a worked example** in the prompt rather than just describing the format abstractly
+- **Name the forbidden outputs explicitly** — listing specific words like "analysis", "dynamics", "themes", "suggestions" is more effective than saying "don't add commentary"
+- **End with a reminder** — repeating the core instruction just before the transcript ends (where the model starts generating) helps it stay on track with long inputs
+- **Low temperature** (`0.1`) reduces creative drift
+
+#### Current solution: Groq free tier ✅
+
+Both `dnd_summarize.py` and `dnd_transcribe-summarize.py` now call the **Groq API** with `llama-3.3-70b-versatile`. Groq is free for reasonable use (one session/week is nowhere near the rate limits), fast (~40 seconds for summarization), and the 70B model has the instruction-following capability the task needs. The scripts still run locally — Groq just handles the model inference. Confirmed working in testing April 2026.
+

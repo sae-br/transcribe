@@ -2,11 +2,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from faster_whisper import WhisperModel
+import mlx_whisper
 
 # Set input and output paths
-# NOTE: "~" is not automatically expanded by faster-whisper/PyAV, so we expand it ourselves.
-input_audio = Path("~/Downloads/filename.m4a").expanduser()  # Update this path and filename
+# NOTE: "~" is not automatically expanded, so we expand it ourselves.
+input_audio = Path("~/Downloads/HS2025-11-19.m4a").expanduser()  # Update this path and filename
 
 if not input_audio.exists():
     raise FileNotFoundError(
@@ -16,17 +16,17 @@ if not input_audio.exists():
 
 output_transcript = input_audio.with_name(f"{input_audio.stem}_transcript.txt")
 
-# Transcribe the audio
+# Transcribe using Apple Silicon GPU via MLX (large-v3-turbo: better accuracy than medium, ~7x faster than CPU)
 print("⏳ Transcribing session...")
 
-# 'medium' on CPU will be slow; warning about float16->float32 on CPU is normal.
-model = WhisperModel("medium", device="cpu")
-segments, _ = model.transcribe(str(input_audio))
+result = mlx_whisper.transcribe(
+    str(input_audio),
+    path_or_hf_repo="mlx-community/whisper-large-v3-turbo",
+)
 
 # Write plain transcript to file
 with open(output_transcript, "w", encoding="utf-8") as f:
-    for segment in segments:
-        f.write(segment.text.strip() + "\n")
+    for segment in result["segments"]:
+        f.write(segment["text"].strip() + "\n")
 
-# This WILL take a while (could be 2hrs for a 3hr audio file)
 print(f"✅ Transcript saved: {output_transcript}")
